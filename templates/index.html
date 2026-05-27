@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Spotify Lyrics Scraper</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0a0a1a;--card:rgba(18,18,35,0.85);--card-border:rgba(255,255,255,0.06);--primary:#7c3aed;--primary-glow:rgba(124,58,237,0.3);--cyan:#06b6d4;--green:#10b981;--red:#ef4444;--amber:#f59e0b;--text:#f1f5f9;--text2:#94a3b8;--text3:#64748b;--row-alt:rgba(255,255,255,0.02);--hover:rgba(124,58,237,0.08)}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+body::before{content:'';position:fixed;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle at 30% 20%,rgba(124,58,237,0.06),transparent 50%),radial-gradient(circle at 70% 80%,rgba(6,182,212,0.04),transparent 50%);pointer-events:none;z-index:0}
+
+.layout{display:grid;grid-template-columns:280px 1fr;min-height:100vh;position:relative;z-index:1}
+
+/* Sidebar */
+.sidebar{background:rgba(10,10,26,0.95);border-right:1px solid var(--card-border);padding:24px 16px;display:flex;flex-direction:column;gap:16px;overflow-y:auto}
+.logo{display:flex;align-items:center;gap:10px;padding:0 8px 16px;border-bottom:1px solid var(--card-border)}
+.logo span{font-size:22px}
+.logo h1{font-size:16px;font-weight:600;background:linear-gradient(135deg,var(--primary),var(--cyan));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.sidebar h3{font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:var(--text3);padding:0 8px}
+.session-list{display:flex;flex-direction:column;gap:4px;flex:1;overflow-y:auto}
+.session-item{padding:10px 12px;border-radius:8px;cursor:pointer;transition:all .2s;border:1px solid transparent}
+.session-item:hover{background:var(--hover);border-color:var(--card-border)}
+.session-item.active{background:rgba(124,58,237,0.12);border-color:rgba(124,58,237,0.3)}
+.session-item .name{font-size:13px;font-weight:500;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.session-item .meta{font-size:11px;color:var(--text3);display:flex;gap:12px}
+.session-item .meta .success{color:var(--green)}
+.session-item .meta .fail{color:var(--red)}
+
+/* Main */
+.main{padding:24px 32px;overflow-y:auto;display:flex;flex-direction:column;gap:20px}
+
+/* Control Panel */
+.control-panel{background:var(--card);border:1px solid var(--card-border);border-radius:16px;padding:24px;backdrop-filter:blur(20px)}
+.control-row{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.control-row label{font-size:13px;color:var(--text2);font-weight:500}
+.input-group{display:flex;align-items:center;gap:8px}
+.input-group input{background:rgba(255,255,255,0.06);border:1px solid var(--card-border);color:var(--text);padding:8px 14px;border-radius:8px;font-size:14px;width:100px;font-family:inherit;outline:none;transition:border .2s}
+.input-group input:focus{border-color:var(--primary)}
+.btn{padding:8px 20px;border-radius:8px;border:none;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:all .2s;display:inline-flex;align-items:center;gap:6px}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn-start{background:linear-gradient(135deg,var(--green),#059669);color:#fff}
+.btn-start:hover:not(:disabled){box-shadow:0 0 20px rgba(16,185,129,0.3);transform:translateY(-1px)}
+.btn-pause{background:linear-gradient(135deg,var(--amber),#d97706);color:#fff}
+.btn-pause:hover:not(:disabled){box-shadow:0 0 20px rgba(245,158,11,0.3);transform:translateY(-1px)}
+.btn-stop{background:linear-gradient(135deg,var(--red),#dc2626);color:#fff}
+.btn-stop:hover:not(:disabled){box-shadow:0 0 20px rgba(239,68,68,0.3);transform:translateY(-1px)}
+.btn-resume{background:linear-gradient(135deg,var(--cyan),#0891b2);color:#fff}
+.btn-resume:hover:not(:disabled){box-shadow:0 0 20px rgba(6,182,212,0.3);transform:translateY(-1px)}
+.status-chip{padding:4px 12px;border-radius:20px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+.status-idle{background:rgba(100,116,139,0.2);color:var(--text3)}
+.status-running{background:rgba(16,185,129,0.15);color:var(--green);animation:pulse 2s infinite}
+.status-paused{background:rgba(245,158,11,0.15);color:var(--amber)}
+.status-completed{background:rgba(124,58,237,0.15);color:var(--primary)}
+.status-stopping,.status-error{background:rgba(239,68,68,0.15);color:var(--red)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.6}}
+
+/* Progress */
+.progress-section{margin-top:16px}
+.progress-bar-bg{height:6px;background:rgba(255,255,255,0.06);border-radius:3px;overflow:hidden}
+.progress-bar-fill{height:100%;background:linear-gradient(90deg,var(--primary),var(--cyan));border-radius:3px;transition:width .5s ease;min-width:0}
+.progress-stats{display:flex;gap:24px;margin-top:10px;font-size:13px;color:var(--text2)}
+.progress-stats .num{font-weight:600;color:var(--text)}
+.progress-stats .green{color:var(--green)}
+.progress-stats .red{color:var(--red)}
+.current-track{margin-top:8px;font-size:12px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Spreadsheet */
+.table-card{background:var(--card);border:1px solid var(--card-border);border-radius:16px;backdrop-filter:blur(20px);flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.table-header{padding:16px 20px;border-bottom:1px solid var(--card-border);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.table-header h2{font-size:15px;font-weight:600}
+.search-box{background:rgba(255,255,255,0.06);border:1px solid var(--card-border);color:var(--text);padding:7px 14px;border-radius:8px;font-size:13px;width:240px;font-family:inherit;outline:none;transition:border .2s}
+.search-box:focus{border-color:var(--primary)}
+.tab-bar{display:flex;gap:4px}
+.tab{padding:6px 16px;border-radius:6px;font-size:12px;font-weight:500;cursor:pointer;color:var(--text3);transition:all .2s;border:none;background:none;font-family:inherit}
+.tab.active{background:rgba(124,58,237,0.15);color:var(--primary)}
+.tab:hover{color:var(--text)}
+
+.table-wrap{flex:1;overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead{position:sticky;top:0;z-index:2}
+th{background:rgba(15,15,30,0.95);padding:10px 14px;text-align:left;font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--text3);border-bottom:1px solid var(--card-border);cursor:pointer;user-select:none;white-space:nowrap}
+th:hover{color:var(--text)}
+th .sort-icon{margin-left:4px;opacity:.4;font-size:10px}
+th.sorted .sort-icon{opacity:1;color:var(--primary)}
+td{padding:10px 14px;border-bottom:1px solid rgba(255,255,255,0.03);max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+tr:nth-child(even){background:var(--row-alt)}
+tr:hover{background:var(--hover)}
+tr.expanded td{white-space:normal;word-break:break-word}
+td.lyrics-cell{cursor:pointer;color:var(--text2);font-size:12px}
+td.error-cell{color:var(--red);font-weight:500}
+td.lang-cell{text-align:center}
+.lang-badge{padding:2px 8px;border-radius:4px;font-size:11px;font-weight:500;background:rgba(124,58,237,0.12);color:var(--primary)}
+
+.pagination{padding:12px 20px;border-top:1px solid var(--card-border);display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--text3)}
+.pagination button{background:rgba(255,255,255,0.06);border:1px solid var(--card-border);color:var(--text);padding:5px 12px;border-radius:6px;cursor:pointer;font-family:inherit;font-size:12px;transition:all .2s}
+.pagination button:hover:not(:disabled){border-color:var(--primary);color:var(--primary)}
+.pagination button:disabled{opacity:.3;cursor:not-allowed}
+.page-btns{display:flex;gap:4px}
+
+.empty-state{padding:60px;text-align:center;color:var(--text3);font-size:14px}
+.empty-state .icon{font-size:48px;margin-bottom:12px;opacity:.5}
+
+/* Lyrics Modal */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:100;backdrop-filter:blur(4px);align-items:center;justify-content:center}
+.modal-overlay.show{display:flex}
+.modal{background:var(--bg);border:1px solid var(--card-border);border-radius:16px;max-width:600px;width:90%;max-height:80vh;display:flex;flex-direction:column}
+.modal-head{padding:16px 20px;border-bottom:1px solid var(--card-border);display:flex;justify-content:space-between;align-items:center}
+.modal-head h3{font-size:15px;font-weight:600}
+.modal-head .close{background:none;border:none;color:var(--text3);font-size:20px;cursor:pointer;padding:4px}
+.modal-body{padding:20px;overflow-y:auto;flex:1}
+.modal-body pre{font-family:'Inter',sans-serif;font-size:13px;line-height:1.8;color:var(--text2);white-space:pre-wrap}
+.modal-meta{font-size:12px;color:var(--text3);margin-bottom:12px;display:flex;gap:16px}
+
+@media(max-width:768px){.layout{grid-template-columns:1fr}.sidebar{display:none}}
+</style>
+</head>
+<body>
+<div class="layout">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="logo"><span>🎵</span><h1>Lyrics Scraper</h1></div>
+    <h3>Sessions</h3>
+    <div class="session-list" id="sessionList"><div class="empty-state" style="padding:20px;font-size:12px">Loading...</div></div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="main">
+    <!-- Control Panel -->
+    <div class="control-panel">
+      <div class="control-row">
+        <div class="input-group">
+          <label>Tracks:</label>
+          <input type="number" id="maxTracks" value="2500" min="10" max="10000">
+        </div>
+        <button class="btn btn-start" id="btnStart" onclick="startScrape()">▶ Start</button>
+        <button class="btn btn-pause" id="btnPause" onclick="pauseScrape()" disabled>⏸ Pause</button>
+        <button class="btn btn-resume" id="btnResume" onclick="resumeScrape()" style="display:none">▶ Resume</button>
+        <button class="btn btn-stop" id="btnStop" onclick="stopScrape()" disabled>⏹ Stop</button>
+        <span class="status-chip status-idle" id="statusChip">IDLE</span>
+      </div>
+      <div class="progress-section">
+        <div class="progress-bar-bg"><div class="progress-bar-fill" id="progressBar" style="width:0%"></div></div>
+        <div class="progress-stats">
+          <span><span class="num" id="statCurrent">0</span> / <span class="num" id="statTotal">0</span> tracks</span>
+          <span>✅ <span class="num green" id="statSuccess">0</span></span>
+          <span>❌ <span class="num red" id="statFailed">0</span></span>
+          <span>⏱ <span class="num" id="statElapsed">0:00</span></span>
+          <span>📊 <span class="num" id="statRate">--</span>/min</span>
+        </div>
+        <div class="current-track" id="currentTrack"></div>
+      </div>
+    </div>
+
+    <!-- Table -->
+    <div class="table-card">
+      <div class="table-header">
+        <div style="display:flex;align-items:center;gap:12px">
+          <h2 id="tableTitle">Results</h2>
+          <div class="tab-bar">
+            <button class="tab active" onclick="switchTab('success',this)">Success</button>
+            <button class="tab" onclick="switchTab('failed',this)">Failed</button>
+          </div>
+        </div>
+        <input class="search-box" type="text" placeholder="Search title, artist..." id="searchBox" oninput="debounceSearch()">
+      </div>
+      <div class="table-wrap" id="tableWrap">
+        <div class="empty-state"><div class="icon">📂</div>Select a session or start scraping</div>
+      </div>
+      <div class="pagination" id="pagination" style="display:none">
+        <span id="pageInfo">Page 1 of 1</span>
+        <div class="page-btns">
+          <button onclick="changePage(-1)" id="btnPrev" disabled>← Prev</button>
+          <button onclick="changePage(1)" id="btnNext" disabled>Next →</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Lyrics Modal -->
+<div class="modal-overlay" id="modal" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="modal-head"><h3 id="modalTitle">Lyrics</h3><button class="close" onclick="closeModal()">✕</button></div>
+    <div class="modal-body">
+      <div class="modal-meta"><span id="modalArtist"></span><span id="modalLang"></span></div>
+      <pre id="modalLyrics"></pre>
+    </div>
+  </div>
+</div>
+
+<script>
+let currentSession = null, currentTab = 'success', currentPage = 1, totalPages = 1;
+let sortBy = '', sortDir = 'asc', searchTimeout = null, pollInterval = null;
+
+// ── Polling ──────────────────────────────────────────
+function startPolling() { if (!pollInterval) pollInterval = setInterval(fetchStatus, 1000); }
+function stopPolling() { if (pollInterval) { clearInterval(pollInterval); pollInterval = null; } }
+
+async function fetchStatus() {
+  try {
+    const r = await fetch('/api/status');
+    const d = await r.json();
+    updateUI(d);
+  } catch(e) {}
+}
+
+function updateUI(d) {
+  const chip = document.getElementById('statusChip');
+  chip.textContent = d.status.toUpperCase();
+  chip.className = 'status-chip status-' + d.status;
+
+  const pct = d.total > 0 ? (d.current / d.total * 100).toFixed(1) : 0;
+  document.getElementById('progressBar').style.width = pct + '%';
+  document.getElementById('statCurrent').textContent = d.current;
+  document.getElementById('statTotal').textContent = d.total;
+  document.getElementById('statSuccess').textContent = d.success;
+  document.getElementById('statFailed').textContent = d.failed;
+
+  const mins = Math.floor(d.elapsed / 60), secs = Math.floor(d.elapsed % 60);
+  document.getElementById('statElapsed').textContent = mins + ':' + String(secs).padStart(2,'0');
+  const rate = d.elapsed > 10 ? ((d.current / d.elapsed) * 60).toFixed(1) : '--';
+  document.getElementById('statRate').textContent = rate;
+
+  if (d.current_track) document.getElementById('currentTrack').textContent = '🎵 ' + d.current_track;
+  else document.getElementById('currentTrack').textContent = '';
+
+  const running = d.is_running;
+  const paused = d.status === 'paused';
+  document.getElementById('btnStart').disabled = running;
+  document.getElementById('btnPause').disabled = !running || paused;
+  document.getElementById('btnPause').style.display = paused ? 'none' : '';
+  document.getElementById('btnResume').style.display = paused ? '' : 'none';
+  document.getElementById('btnResume').disabled = !paused;
+  document.getElementById('btnStop').disabled = !running;
+  document.getElementById('maxTracks').disabled = running;
+
+  if (!running && d.status !== 'idle') { stopPolling(); loadSessions(); }
+}
+
+// ── Controls ─────────────────────────────────────────
+async function startScrape() {
+  const n = parseInt(document.getElementById('maxTracks').value) || 2500;
+  await fetch('/api/start', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({max_tracks:n})});
+  startPolling();
+}
+async function pauseScrape() { await fetch('/api/pause',{method:'POST'}); fetchStatus(); }
+async function resumeScrape() { await fetch('/api/resume',{method:'POST'}); fetchStatus(); }
+async function stopScrape() { await fetch('/api/stop',{method:'POST'}); fetchStatus(); }
+
+// ── Sessions ─────────────────────────────────────────
+async function loadSessions() {
+  try {
+    const r = await fetch('/api/sessions');
+    const sessions = await r.json();
+    const el = document.getElementById('sessionList');
+    if (!sessions.length) { el.innerHTML = '<div class="empty-state" style="padding:20px;font-size:12px">No sessions yet</div>'; return; }
+    el.innerHTML = sessions.map(s => `
+      <div class="session-item ${currentSession===s.name?'active':''}" onclick="selectSession('${s.name}')">
+        <div class="name">${s.name}</div>
+        <div class="meta">
+          <span class="success">✅ ${s.success}</span>
+          <span class="fail">❌ ${s.failed}</span>
+          <span>${s.date}</span>
+        </div>
+      </div>`).join('');
+  } catch(e) {}
+}
+
+function selectSession(name) {
+  currentSession = name;
+  currentPage = 1;
+  loadSessions();
+  loadTable();
+}
+
+// ── Table ────────────────────────────────────────────
+function switchTab(tab, btn) {
+  currentTab = tab;
+  currentPage = 1;
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  btn.classList.add('active');
+  loadTable();
+}
+
+function debounceSearch() {
+  clearTimeout(searchTimeout);
+  searchTimeout = setTimeout(()=>{ currentPage=1; loadTable(); }, 300);
+}
+
+async function loadTable() {
+  if (!currentSession) return;
+  const wrap = document.getElementById('tableWrap');
+  const search = document.getElementById('searchBox').value;
+
+  if (currentTab === 'failed') {
+    try {
+      const r = await fetch(`/api/sessions/${currentSession}/failed`);
+      const d = await r.json();
+      renderFailedTable(d.items || []);
+      document.getElementById('pagination').style.display = 'none';
+    } catch(e) { wrap.innerHTML = '<div class="empty-state">Error loading data</div>'; }
+    return;
+  }
+
+  try {
+    const params = new URLSearchParams({page:currentPage, per_page:50, search, sort_by:sortBy, sort_dir:sortDir});
+    const r = await fetch(`/api/sessions/${currentSession}?${params}`);
+    const d = await r.json();
+    totalPages = d.pages;
+    renderSuccessTable(d.items || []);
+    const pg = document.getElementById('pagination');
+    pg.style.display = '';
+    document.getElementById('pageInfo').textContent = `Page ${d.page} of ${d.pages} (${d.total} tracks)`;
+    document.getElementById('btnPrev').disabled = d.page <= 1;
+    document.getElementById('btnNext').disabled = d.page >= d.pages;
+  } catch(e) { wrap.innerHTML = '<div class="empty-state">Error loading data</div>'; }
+}
+
+function renderSuccessTable(items) {
+  const wrap = document.getElementById('tableWrap');
+  if (!items.length) { wrap.innerHTML = '<div class="empty-state"><div class="icon">🔍</div>No results found</div>'; return; }
+  const si = (col) => sortBy===col ? `<span class="sort-icon">${sortDir==='asc'?'▲':'▼'}</span>` : '<span class="sort-icon">⇅</span>';
+  const sc = (col) => sortBy===col ? 'sorted' : '';
+  let html = `<table><thead><tr>
+    <th style="width:40px">#</th>
+    <th class="${sc('title')}" onclick="toggleSort('title')">Title ${si('title')}</th>
+    <th class="${sc('artist')}" onclick="toggleSort('artist')">Artist ${si('artist')}</th>
+    <th class="${sc('language')}" onclick="toggleSort('language')">Lang ${si('language')}</th>
+    <th class="${sc('album')}" onclick="toggleSort('album')">Album ${si('album')}</th>
+    <th>Lyrics</th>
+  </tr></thead><tbody>`;
+  items.forEach((item, i) => {
+    const idx = (currentPage-1)*50 + i + 1;
+    const lang = item.language || '';
+    html += `<tr>
+      <td style="color:var(--text3)">${idx}</td>
+      <td title="${esc(item.title||'')}">${esc(item.title||'—')}</td>
+      <td title="${esc(item.artist||'')}">${esc(item.artist||'—')}</td>
+      <td class="lang-cell">${lang?`<span class="lang-badge">${esc(lang)}</span>`:''}</td>
+      <td title="${esc(item.album||'')}">${esc(item.album||'')}</td>
+      <td class="lyrics-cell" onclick="showLyrics('${esc(item.trackid||'')}','${esc(item.title||'')}','${esc(item.artist||'')}','${esc(lang)}')">${esc(item.lyrics_preview||'').substring(0,80)}…</td>
+    </tr>`;
+  });
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+}
+
+function renderFailedTable(items) {
+  const wrap = document.getElementById('tableWrap');
+  if (!items.length) { wrap.innerHTML = '<div class="empty-state"><div class="icon">✅</div>No failures!</div>'; return; }
+  let html = `<table><thead><tr><th style="width:40px">#</th><th>Title</th><th>Artist</th><th>Error</th><th>Attempts</th></tr></thead><tbody>`;
+  items.forEach((item, i) => {
+    html += `<tr><td style="color:var(--text3)">${i+1}</td><td>${esc(item.title||'—')}</td><td>${esc(item.artist||'—')}</td><td class="error-cell">${esc(item.error||'')}</td><td>${item.attempts||0}</td></tr>`;
+  });
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+}
+
+function toggleSort(col) {
+  if (sortBy === col) sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+  else { sortBy = col; sortDir = 'asc'; }
+  loadTable();
+}
+
+function changePage(delta) { currentPage = Math.max(1, Math.min(totalPages, currentPage+delta)); loadTable(); }
+
+async function showLyrics(trackId, title, artist, lang) {
+  document.getElementById('modalTitle').textContent = title || 'Lyrics';
+  document.getElementById('modalArtist').textContent = '🎤 ' + (artist||'Unknown');
+  document.getElementById('modalLang').textContent = lang ? '🌐 ' + lang : '';
+  document.getElementById('modalLyrics').textContent = 'Loading...';
+  document.getElementById('modal').classList.add('show');
+  try {
+    const r = await fetch(`/api/sessions/${currentSession}/track/${trackId}`);
+    const d = await r.json();
+    document.getElementById('modalLyrics').textContent = d.lyrics || 'No lyrics available';
+  } catch(e) { document.getElementById('modalLyrics').textContent = 'Failed to load'; }
+}
+function closeModal() { document.getElementById('modal').classList.remove('show'); }
+
+function esc(s) { const d=document.createElement('div'); d.textContent=s; return d.innerHTML.replace(/'/g,'&#39;').replace(/"/g,'&quot;'); }
+
+// ── Init ─────────────────────────────────────────────
+loadSessions();
+fetchStatus();
+startPolling();
+document.addEventListener('keydown', e => { if(e.key==='Escape') closeModal(); });
+</script>
+</body>
+</html>

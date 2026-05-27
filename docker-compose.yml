@@ -1,0 +1,12 @@
+services:
+  spotify-lyrics-api:
+    image: akashrchandran/spotify-lyrics-api:latest
+    container_name: spotify-lyrics-api
+    ports:
+      - "8080:8080"
+    environment:
+      SP_DC: "${SP_DC}"
+    dns:
+      - "8.8.8.8"
+      - "1.1.1.1"
+    restart: unless-stopped

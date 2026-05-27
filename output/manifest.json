@@ -1,0 +1,14 @@
+{
+  "base_name": "dataset_3(2026-05-20)",
+  "generated": {
+    "json": "output/dataset_3(2026-05-20).json",
+    "jsonl": "output/dataset_3(2026-05-20).jsonl",
+    "csv": "output/dataset_3(2026-05-20).csv",
+    "failed": "output/failed_dataset_3(2026-05-20).json",
+    "aggregate_csv": "output/results.csv"
+  },
+  "counts": {
+    "success": 344,
+    "failed": 39
+  }
+}
